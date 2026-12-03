@@ -11,7 +11,7 @@ export default function Project() {
                 <PageTracker name="Proyek" />
             </Suspense>
 
-            <main>
+            <main className="pt-24">
                 <DeveloperProjectClient />
                 <Suspense fallback={<div className="text-center py-10">Memuat proyek...</div>}>
                     <RecentProject />

@@ -65,7 +65,7 @@ export default function ScholarshipsPublicPage() {
     const totalPages = Math.ceil(filteredScholarships.length / ITEMS_PER_PAGE);
 
     return (
-        <div className="bg-slate-50 min-h-screen pb-16">
+        <div className="bg-slate-50 min-h-screen pt-24 pb-16">
             {/* Banner Section */}
             <div className="relative h-52 md:h-64 mb-8 overflow-hidden shadow-lg bg-emerald-900">
                 <div className="absolute inset-0 bg-gradient-to-r from-teal-900 via-emerald-900 to-green-900 opacity-95 z-10"></div>

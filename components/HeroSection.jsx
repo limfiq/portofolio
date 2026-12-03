@@ -12,10 +12,7 @@ const HeroSection = () => {
             <div className="max-w-7xl mx-auto px-6 grid lg:grid-cols-12 gap-12 items-center relative z-10">
                 {/* Left Column: Text & Stats */}
                 <div className="lg:col-span-7 order-2 lg:order-1 text-left">
-                    <span className="inline-flex items-center gap-2 py-1.5 px-4 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-xs font-bold uppercase tracking-wider mb-6 border border-blue-100 dark:border-blue-800/30 shadow-sm">
-                        <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse-slow"></span>
-                        Academic & Tech Builder
-                    </span>
+                   
 
                     <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold mb-6 leading-tight text-slate-900 dark:text-white">
                         Hello, I'm <br />

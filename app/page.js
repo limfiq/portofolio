@@ -20,7 +20,7 @@ export default function Home() {
             
             {/* Hero & About Introduction */}
             <HeroSection />
-            <AboutSection />
+           
             
             {/* Academic Class Highlights */}
             <Suspense fallback={<div className="text-center py-12 text-slate-500">Memuat pengajaran...</div>}>

@@ -79,7 +79,7 @@ export default function GalleryPage() {
     }, [items]);
 
     return (
-        <div className="bg-slate-50 dark:bg-slate-950 min-h-screen text-slate-800 dark:text-slate-100 transition-colors pb-24">
+        <div className="bg-slate-50 dark:bg-slate-950 min-h-screen text-slate-800 dark:text-slate-100 transition-colors pt-24 pb-24">
             <PageTracker name="Galeri" />
 
             {/* Hero Section */}
