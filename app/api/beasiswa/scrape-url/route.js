@@ -1,11 +1,26 @@
 import { NextResponse } from "next/server";
 import * as cheerio from "cheerio";
+import { createSupabaseServerClient } from "@/utils/supabase/server";
+import { fetchPublicUrl, parsePublicUrl, UnsafeUrlError } from "@/utils/safeUrlFetch";
 
 export async function POST(req) {
     try {
-        const { url } = await req.json();
+        const supabase = await createSupabaseServerClient();
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
 
-        if (!url) {
+        if (authError || !user) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        let payload;
+        try {
+            payload = await req.json();
+        } catch {
+            return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+        }
+
+        const { url } = payload || {};
+        if (typeof url !== "string" || !url.trim()) {
             return NextResponse.json({ error: "URL is required" }, { status: 400 });
         }
 
@@ -15,24 +30,21 @@ export async function POST(req) {
         
         try {
             // Determine provider name from hostname
-            const urlObj = new URL(url);
-            const hostname = urlObj.hostname.replace('www.', '');
-            if (hostname.includes('lpdp.kemenkeu.go.id')) provider = "LPDP Kemenkeu";
-            else if (hostname.includes('beasiswa.kemdikbud.go.id')) provider = "Kemdikbud";
-            else if (hostname.includes('kampusmerdeka')) provider = "Kampus Merdeka";
+            const urlObj = parsePublicUrl(url);
+            const hostname = urlObj.hostname.replace(/^www\./, '').toLowerCase();
+            if (hostname === 'lpdp.kemenkeu.go.id' || hostname.endsWith('.lpdp.kemenkeu.go.id')) provider = "LPDP Kemenkeu";
+            else if (hostname === 'beasiswa.kemdikbud.go.id' || hostname.endsWith('.beasiswa.kemdikbud.go.id')) provider = "Kemdikbud";
+            else if (hostname === 'kampusmerdeka.kemdikbud.go.id' || hostname.endsWith('.kampusmerdeka.kemdikbud.go.id')) provider = "Kampus Merdeka";
             else provider = hostname;
 
-            // Fetch HTML
-            const response = await fetch(url, {
-                headers: {
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-                    'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
-                }
-            });
+            const response = await fetchPublicUrl(url);
 
-            if (response.ok) {
-                const html = await response.text();
+            if (response.status >= 200 && response.status < 300) {
+                const contentType = (response.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+                if (!["text/html", "application/xhtml+xml"].includes(contentType)) {
+                    return NextResponse.json({ error: "URL tidak menyajikan halaman HTML." }, { status: 415 });
+                }
+                const html = response.body;
                 const $ = cheerio.load(html);
 
                 // Try to get Title
@@ -61,10 +73,15 @@ export async function POST(req) {
                 }
 
             } else {
-                console.warn("Failed to fetch URL, status:", response.status);
+                return NextResponse.json({ error: "Halaman sumber tidak dapat diambil." }, { status: 502 });
             }
+
         } catch (fetchError) {
             console.error("Error fetching URL:", fetchError.message);
+            if (fetchError instanceof UnsafeUrlError) {
+                return NextResponse.json({ error: fetchError.message }, { status: 400 });
+            }
+            return NextResponse.json({ error: "Gagal mengambil halaman sumber." }, { status: 502 });
         }
 
         return NextResponse.json({

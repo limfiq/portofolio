@@ -1,11 +1,26 @@
 import { NextResponse } from "next/server";
 import * as cheerio from "cheerio";
+import { createSupabaseServerClient } from "@/utils/supabase/server";
+import { fetchPublicUrl, parsePublicUrl, UnsafeUrlError } from "@/utils/safeUrlFetch";
 
 export async function POST(req) {
     try {
-        const { url } = await req.json();
+        const supabase = await createSupabaseServerClient();
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
 
-        if (!url) {
+        if (authError || !user) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        let payload;
+        try {
+            payload = await req.json();
+        } catch {
+            return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+        }
+
+        const { url } = payload || {};
+        if (typeof url !== "string" || !url.trim()) {
             return NextResponse.json({ error: "URL is required" }, { status: 400 });
         }
 
@@ -16,25 +31,22 @@ export async function POST(req) {
 
         try {
             // Determine source name from hostname
-            const urlObj = new URL(url);
-            const hostname = urlObj.hostname.replace('www.', '');
-            if (hostname.includes('projects.co.id')) sourceName = "projects.co.id";
-            else if (hostname.includes('upwork.com')) sourceName = "Upwork";
-            else if (hostname.includes('freelancer.co.id') || hostname.includes('freelancer.com')) sourceName = "Freelancer";
-            else if (hostname.includes('jobstreet')) sourceName = "Jobstreet";
+            const urlObj = parsePublicUrl(url);
+            const hostname = urlObj.hostname.replace(/^www\./, '').toLowerCase();
+            if (hostname === 'projects.co.id' || hostname.endsWith('.projects.co.id')) sourceName = "projects.co.id";
+            else if (hostname === 'upwork.com' || hostname.endsWith('.upwork.com')) sourceName = "Upwork";
+            else if (hostname === 'freelancer.co.id' || hostname.endsWith('.freelancer.co.id') || hostname === 'freelancer.com' || hostname.endsWith('.freelancer.com')) sourceName = "Freelancer";
+            else if (hostname === 'jobstreet.com' || hostname.endsWith('.jobstreet.com') || hostname === 'jobstreet.co.id' || hostname.endsWith('.jobstreet.co.id')) sourceName = "Jobstreet";
             else sourceName = hostname;
 
-            // Fetch HTML with a common User-Agent to avoid basic bot blocks
-            const response = await fetch(url, {
-                headers: {
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-                    'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
-                }
-            });
+            const response = await fetchPublicUrl(url);
 
-            if (response.ok) {
-                const html = await response.text();
+            if (response.status >= 200 && response.status < 300) {
+                const contentType = (response.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+                if (!["text/html", "application/xhtml+xml"].includes(contentType)) {
+                    return NextResponse.json({ error: "URL tidak menyajikan halaman HTML." }, { status: 415 });
+                }
+                const html = response.body;
                 const $ = cheerio.load(html);
 
                 // Try to get Title (priority: og:title -> h1 -> title)
@@ -69,11 +81,14 @@ export async function POST(req) {
                 }
 
             } else {
-                console.warn("Failed to fetch URL, status:", response.status);
+                return NextResponse.json({ error: "Halaman sumber tidak dapat diambil." }, { status: 502 });
             }
         } catch (fetchError) {
             console.error("Error fetching URL:", fetchError.message);
-            // We don't fail completely, just return what we have (empty strings)
+            if (fetchError instanceof UnsafeUrlError) {
+                return NextResponse.json({ error: fetchError.message }, { status: 400 });
+            }
+            return NextResponse.json({ error: "Gagal mengambil halaman sumber." }, { status: 502 });
         }
 
         return NextResponse.json({
