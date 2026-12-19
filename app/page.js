@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import HeroSection from "@/components/HeroSection";
 import AboutSection from "@/components/AboutSection";
 import TechStackSection from "@/components/TechStackSection";
+import HomepageAcademicDashboard from "@/components/HomepageAcademicDashboard";
 
 // Dynamically import client components to reduce initial JS bundle size
 const FeaturedTeachingSection = dynamic(() => import("@/components/FeaturedTeachingSection"));
@@ -20,6 +21,7 @@ export default function Home() {
             
             {/* Hero & About Introduction */}
             <HeroSection />
+            <HomepageAcademicDashboard />
            
             
             {/* Academic Class Highlights */}
